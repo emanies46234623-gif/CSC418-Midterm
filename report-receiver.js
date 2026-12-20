@@ -183,7 +183,7 @@ if (require.main === module) {
         );
         process.exitCode = 1;
     } else {
-        server.listen(PORT, '127.0.0.1', () => {
+        server.listen(PORT, '0.0.0.0', () => {
             console.log('==========================================');
             console.log('  CSC418 Local Test Report Receiver');
             console.log(`  Listening on http://127.0.0.1:${PORT}`);
