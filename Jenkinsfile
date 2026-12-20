@@ -30,14 +30,26 @@ pipeline {
 
         stage('Run Tests and Generate Report') {
             steps {
-                sh 'node run-tests.js'
+                withCredentials([
+                    string(
+                        credentialsId: 'report-token',
+                        variable: 'REPORT_TOKEN'
+                    )
+                ]) {
+                    withEnv([
+                        'REPORT_URL=http://host.docker.internal:4000/report'
+                    ]) {
+                        sh 'node run-tests.js'
+                    }
+                }
             }
         }
     }
 
     post {
         always {
-            archiveArtifacts artifacts: 'test-report.json', allowEmptyArchive: true
+            archiveArtifacts artifacts: 'test-report.json',
+                allowEmptyArchive: true
         }
     }
 }
