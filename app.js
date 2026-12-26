@@ -1588,7 +1588,7 @@ const server = http.createServer(async (request, response) => {
 });
 
 if (require.main === module) {
-    server.listen(PORT, () => {
+    server.listen(PORT,'0.0.0.0', () => {
         console.log('==============================================');
         console.log('  Submitly | Assignment Submission Portal');
         console.log(`  Open http://localhost:${PORT} in your browser`);
