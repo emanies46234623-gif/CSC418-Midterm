@@ -7,7 +7,7 @@ const path = require('node:path');
 const { URL } = require('node:url');
 
 const PORT = Number(process.env.PORT) || 3000;
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'submissions.json');
 const MAX_BODY_SIZE = 100_000;
 
