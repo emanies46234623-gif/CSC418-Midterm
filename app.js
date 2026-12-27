@@ -38,7 +38,7 @@ function validateSubmission(data = {}) {
         errors.push('Student name must be 120 characters or fewer.');
     }
 
-    if (!submission.registrationNumber) {
+    if (submission.registrationNumber) {
         errors.push('Registration number is required.');
     } else if (submission.registrationNumber.length > 60) {
         errors.push('Registration number must be 60 characters or fewer.');
