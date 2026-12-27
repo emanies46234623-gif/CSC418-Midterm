@@ -20,7 +20,6 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
-
                 sh 'rm -rf test-results'
             }
         }
@@ -49,11 +48,8 @@ pipeline {
 
                 sh '''
                     set -eu
-
                     echo "Building Docker image..."
-
-                    docker build \
-                        -t "$IMAGE_NAME:$IMAGE_TAG" .
+                    docker build -t "$IMAGE_NAME:$IMAGE_TAG" .
                 '''
             }
         }
@@ -76,7 +72,6 @@ pipeline {
                         app.test.js
 
                     test_status=$?
-
                     set -e
 
                     mkdir -p test-results
@@ -108,6 +103,7 @@ pipeline {
                 '''
             }
         }
+
         stage('Push to Docker Hub') {
             steps {
                 withCredentials([
@@ -136,17 +132,69 @@ pipeline {
                 }
             }
         }
+
         stage('Deploy') {
             steps {
-                echo 'Both test stages passed. Deploying portal...'
+                echo 'Deploying portal with health verification...'
 
                 sh '''
                     set -eu
+
+                    echo "Starting portal..."
 
                     IMAGE_TAG="$IMAGE_TAG" \
                     docker compose -p csc418-midterm up -d \
                         --no-build \
                         portal
+
+                    echo "Waiting for portal to become healthy..."
+
+                    attempt=0
+                    status=""
+
+                    while [ "$attempt" -lt 30 ]; do
+                        status=$(docker inspect \
+                            --format='{{.State.Health.Status}}' \
+                            assignment-portal 2>/dev/null || true)
+
+                        echo "Health status: $status"
+
+                        if [ "$status" = "healthy" ]; then
+                            break
+                        fi
+
+                        if [ "$status" = "unhealthy" ]; then
+                            echo "Portal is unhealthy!"
+                            docker logs assignment-portal
+                            exit 1
+                        fi
+
+                        attempt=$((attempt + 1))
+                        sleep 3
+                    done
+
+                    if [ "$status" != "healthy" ]; then
+                        echo "Portal did not become healthy in time."
+                        docker logs assignment-portal
+                        exit 1
+                    fi
+
+                    echo "Performing HTTP verification..."
+
+                    docker exec assignment-portal node -e "
+                        require('http').get(
+                            'http://127.0.0.1:3000/',
+                            (response) => {
+                                console.log('HTTP status:', response.statusCode);
+                                process.exit(response.statusCode === 200 ? 0 : 1);
+                            }
+                        ).on('error', (error) => {
+                            console.error(error);
+                            process.exit(1);
+                        });
+                    "
+
+                    echo "Deployment health verification successful!"
 
                     docker compose -p csc418-midterm ps
                 '''
@@ -157,7 +205,6 @@ pipeline {
     post {
 
         always {
-
             junit(
                 testResults: 'test-results/*.xml',
                 allowEmptyResults: true
@@ -174,7 +221,7 @@ pipeline {
         }
 
         failure {
-            echo 'Pipeline failed. Deployment was not performed.'
+            echo 'Pipeline failed. Check the failed stage and console output.'
         }
     }
 }
