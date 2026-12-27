@@ -1,55 +1,31 @@
 
 pipeline {
     agent {
-        label 'nodejs-agent'
+        label 'docker-agent'
     }
 
-    tools {
-        nodejs 'Node24'
+    options {
+        timestamps()
+        skipDefaultCheckout(true)
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
 
-        stage('Check Node.js') {
+        stage('Check Docker') {
             steps {
-                sh 'node --version'
-                sh 'npm --version'
+                echo 'Checking Docker installation...'
+                sh 'docker --version'
+
+                echo 'Checking Docker Compose installation...'
+                sh 'docker compose version'
             }
         }
 
-        stage('Install Dependencies') {
-            steps {
-                sh 'npm install --no-audit --no-fund'
-            }
-        }
-
-        stage('Run Tests and Generate Report') {
-            steps {
-                withCredentials([
-                    string(
-                        credentialsId: 'report-token',
-                        variable: 'REPORT_TOKEN'
-                    )
-                ]) {
-                    withEnv([
-                        'REPORT_URL=http://host.docker.internal:4000/report'
-                    ]) {
-                        sh 'node run-tests.js'
-                    }
-                }
-            }
-        }
-    }
-
-    post {
-        always {
-            archiveArtifacts artifacts: 'test-report.json',
-                allowEmptyArchive: true
-        }
     }
 }

@@ -1,0 +1,29 @@
+
+services:
+
+  portal:
+    build: .
+    image: csc418-portal
+    container_name: assignment-portal
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      DATA_DIR: /app/data
+    volumes:
+      - portal-data:/app/data
+    restart: unless-stopped
+
+  test:
+    build: .
+    image: csc418-portal
+    profiles:
+      - testing
+    environment:
+      DATA_DIR: /tmp/test-data
+    command: ["npm", "test"]
+
+volumes:
+  portal-data:
+    external: true
+    name: portal-data
