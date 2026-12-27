@@ -1,12 +1,18 @@
 
 pipeline {
+
     agent {
         label 'docker-agent'
     }
 
     options {
         timestamps()
+        disableConcurrentBuilds()
         skipDefaultCheckout(true)
+    }
+
+    environment {
+        IMAGE_NAME = 'csc418-portal'
     }
 
     stages {
@@ -19,13 +25,122 @@ pipeline {
 
         stage('Check Docker') {
             steps {
-                echo 'Checking Docker installation...'
                 sh 'docker --version'
-
-                echo 'Checking Docker Compose installation...'
                 sh 'docker compose version'
             }
         }
 
+        stage('Build') {
+            steps {
+                script {
+                    def shortSha = sh(
+                        script: 'git rev-parse --short=7 HEAD',
+                        returnStdout: true
+                    ).trim()
+
+                    env.IMAGE_TAG =
+                        "${env.BUILD_NUMBER}-${shortSha}"
+
+                    env.DOCKER_TEST_CONTAINER =
+                        "csc418-docker-test-${env.BUILD_NUMBER}"
+                }
+
+                sh '''
+                    set -eu
+
+                    echo "Building Docker image..."
+
+                    docker build \
+                        -t "$IMAGE_NAME:$IMAGE_TAG" .
+                '''
+            }
+        }
+
+        stage('Test with Docker') {
+            steps {
+                sh '''
+                    set +e
+
+                    docker rm -f "$DOCKER_TEST_CONTAINER" \
+                        >/dev/null 2>&1
+
+                    docker run \
+                        --name "$DOCKER_TEST_CONTAINER" \
+                        -e DATA_DIR=/tmp/test-data \
+                        "$IMAGE_NAME:$IMAGE_TAG" \
+                        node --test \
+                        --test-reporter=junit \
+                        --test-reporter-destination=/tmp/docker-junit.xml \
+                        app.test.js
+
+                    test_status=$?
+
+                    mkdir -p test-results
+
+                    docker cp \
+                        "$DOCKER_TEST_CONTAINER:/tmp/docker-junit.xml" \
+                        test-results/docker-junit.xml \
+                        || echo "Could not copy JUnit report"
+
+                    exit "$test_status"
+                '''
+            }
+
+            post {
+                always {
+                    sh '''
+                        docker rm -f "$DOCKER_TEST_CONTAINER" \
+                            >/dev/null 2>&1 || true
+                    '''
+                }
+            }
+        }
+
+        stage('Test with Compose') {
+            steps {
+                sh '''
+                    IMAGE_TAG="$IMAGE_TAG" \
+                    docker compose run --rm --no-deps test
+                '''
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                echo 'Both test stages passed. Deploying portal...'
+
+                sh '''
+                    IMAGE_TAG="$IMAGE_TAG" \
+                    docker compose up -d \
+                    --no-build \
+                    --remove-orphans \
+                    portal
+
+                    docker compose ps
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            junit(
+                testResults: 'test-results/*.xml',
+                allowEmptyResults: true
+            )
+
+            archiveArtifacts(
+                artifacts: 'test-results/*.xml',
+                allowEmptyArchive: true
+            )
+        }
+
+        success {
+            echo 'Pipeline completed successfully.'
+        }
+
+        failure {
+            echo 'Pipeline failed. Deployment was not performed.'
+        }
     }
 }

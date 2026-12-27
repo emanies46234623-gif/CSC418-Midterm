@@ -3,7 +3,7 @@ services:
 
   portal:
     build: .
-    image: csc418-portal
+    image: csc418-portal:${IMAGE_TAG:-latest}
     container_name: assignment-portal
     ports:
       - "3000:3000"
@@ -16,7 +16,7 @@ services:
 
   test:
     build: .
-    image: csc418-portal
+    image: csc418-portal:${IMAGE_TAG:-latest}
     profiles:
       - testing
     environment:
