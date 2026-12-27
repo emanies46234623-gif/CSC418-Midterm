@@ -20,6 +20,8 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
+
+                sh 'rm -rf test-results'
             }
         }
 
@@ -75,6 +77,8 @@ pipeline {
 
                     test_status=$?
 
+                    set -e
+
                     mkdir -p test-results
 
                     docker cp \
@@ -110,20 +114,23 @@ pipeline {
                 echo 'Both test stages passed. Deploying portal...'
 
                 sh '''
-                    IMAGE_TAG="$IMAGE_TAG" \
-                    docker compose up -d \
-                    --no-build \
-                    --remove-orphans \
-                    portal
+                    set -eu
 
-                    docker compose ps
+                    IMAGE_TAG="$IMAGE_TAG" \
+                    docker compose -p csc418-midterm up -d \
+                        --no-build \
+                        portal
+
+                    docker compose -p csc418-midterm ps
                 '''
             }
         }
     }
 
     post {
+
         always {
+
             junit(
                 testResults: 'test-results/*.xml',
                 allowEmptyResults: true
