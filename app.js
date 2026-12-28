@@ -32,7 +32,7 @@ function validateSubmission(data = {}) {
 
     const errors = [];
 
-    if (submission.name) {
+    if (!submission.name) {
         errors.push('Student full name is required.');
     } else if (submission.name.length > 120) {
         errors.push('Student name must be 120 characters or fewer.');
