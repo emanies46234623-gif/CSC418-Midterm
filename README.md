@@ -54,7 +54,7 @@ The receiver must be created and configured before this command can work.
 ## Course
 
 CSC418 — DevOps Lab Midterm Examination
-
+..
 GitHub webhook push test
 
 Testing automatic Jenkins build through GitHub webhook.
