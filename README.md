@@ -58,3 +58,5 @@ CSC418 — DevOps Lab Midterm Examination
 GitHub webhook push test
 
 Testing automatic Jenkins build through GitHub webhook.
+
+Pipeline demonstration run - 28 Dec 2026.
